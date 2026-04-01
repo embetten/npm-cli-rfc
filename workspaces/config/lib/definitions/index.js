@@ -66,6 +66,8 @@ const nerfDarts = [
   '_authToken', // Does not have a config
   '_password', // Does not have a config
   'certfile', // Does not have a config
+  'credentialProviderId', // Credential provider plugin protocol
+  'account-hint', // Credential provider account selection hint
   'email', // Does not have a config
   'keyfile', // Does not have a config
   'username', // Does not have a config
