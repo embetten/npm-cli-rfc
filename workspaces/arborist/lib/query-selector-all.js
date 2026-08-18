@@ -472,6 +472,7 @@ class Results {
       })
       const res = await npmFetch('/-/npm/v1/security/advisories/bulk', {
         ...this.flatOptions,
+        authPermission: 'read-only',
         registry: this.flatOptions.auditRegistry || this.flatOptions.registry,
         method: 'POST',
         gzip: true,

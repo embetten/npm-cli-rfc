@@ -577,6 +577,14 @@ const definitions = {
     `,
     flatten,
   }),
+  credentialProviderTimeoutMs: new Definition('credentialProviderTimeoutMs', {
+    default: null,
+    type: [null, Number],
+    description: `
+      Maximum time in milliseconds to wait for a credential provider request.
+      Only values from user or global config are used.
+    `,
+  }),
   cpu: new Definition('cpu', {
     default: null,
     type: [null, String],

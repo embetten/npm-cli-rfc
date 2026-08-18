@@ -69,6 +69,9 @@ const nerfDarts = [
   'email', // Does not have a config
   'keyfile', // Does not have a config
   'username', // Does not have a config
+  'credentialProvider',
+  'credentialProviderAccountHint',
+  'credentialProviderTimeoutMs',
 ]
 
 const proxyEnv = [

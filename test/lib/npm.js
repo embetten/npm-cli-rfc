@@ -55,6 +55,32 @@ t.test('npm.load', async t => {
     t.equal(npm.config.find('extension-file'), 'project', 'loaded from project config without error')
   })
 
+  await t.test('only user config activates a credential provider', async t => {
+    const registry = 'https://registry.example.test/feed/'
+    const key = '//registry.example.test/feed:credentialProvider'
+    const { npm } = await loadMockNpm(t, {
+      prefixDir: { '.npmrc': `${key}=project-provider` },
+      homeDir: { '.npmrc': `${key}=user-provider\ncredentialProviderTimeoutMs=9000` },
+    })
+
+    t.equal(npm.config.get(key, 'project'), 'project-provider')
+    t.equal(npm.config.get(key, 'user'), 'user-provider')
+    t.equal(npm.config.get('credentialProviderTimeoutMs', 'user'), 9000)
+    t.equal(npm.authProvider.isConfigured({ uri: registry }), true)
+    t.equal(npm.flatOptions.authProvider, npm.authProvider)
+  })
+
+  await t.test('project config alone cannot activate a credential provider', async t => {
+    const registry = 'https://registry.example.test/feed/'
+    const key = '//registry.example.test/feed:credentialProvider'
+    const { npm } = await loadMockNpm(t, {
+      prefixDir: { '.npmrc': `${key}=project-provider` },
+    })
+
+    t.equal(npm.config.get(key, 'project'), 'project-provider')
+    t.equal(npm.authProvider.isConfigured({ uri: registry }), false)
+  })
+
   await t.test('basic loading', async t => {
     const { npm, logs, cache } = await loadMockNpm(t, {
       prefixDir: { node_modules: {} },
