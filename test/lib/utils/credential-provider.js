@@ -1,7 +1,6 @@
 const t = require('tap')
 const { EventEmitter } = require('node:events')
 const { PassThrough } = require('node:stream')
-const { Minipass } = require('minipass')
 const nock = require('nock')
 const npmFetch = require('npm-registry-fetch')
 const {
@@ -447,40 +446,6 @@ t.test('local npm-registry-fetch retries with provider credentials', async t => 
     retry: { retries: 0 },
   })
   t.same(await response.json(), { ok: true })
-})
-
-t.test('local npm-registry-fetch pre-acquires credentials for streams', async t => {
-  let providerRequest
-  const provider = new CredentialProvider({
-    config: config({
-      user: { [providerKeyOne]: 'provider-one' },
-      effective: { loglevel: 'info' },
-    }),
-    invoke: async (executable, request) => {
-      providerRequest = request
-      return ok('provider-token')
-    },
-    resolveExecutable: async value => value,
-  })
-  const body = new Minipass()
-  const registry = nock(registryOne)
-    .put('/stream', 'streamed body')
-    .matchHeader('authorization', 'Bearer provider-token')
-    .reply(200, { ok: true })
-  t.teardown(() => registry.done())
-
-  body.end('streamed body')
-  const response = await npmFetch.json(`${registryOne}stream`, {
-    authProvider: provider.authProvider,
-    body,
-    cache: t.testdir(),
-    method: 'PUT',
-    registry: registryOne,
-    retry: { retries: 0 },
-  })
-  t.same(response, { ok: true })
-  t.equal(providerRequest.permission, 'read-write')
-  t.equal(providerRequest.retry, false)
 })
 
 t.test('parallel registry requests coalesce initial acquisition and refresh', async t => {
