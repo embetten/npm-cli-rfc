@@ -1208,7 +1208,10 @@ number, if not already set in package.json.
 
 When set file: protocol dependencies will be packed and installed as regular
 dependencies instead of creating a symlink. This option has no effect on
-workspaces.
+workspaces, or on a dependency whose spec starts with \`file:./\` or
+\`file:../\` and resolves to a folder inside the project root. Those are
+always linked. The \`file:\` dependencies of a package that was packed because
+of this option are packed too, even when they are inside the project root.
 
 
 
@@ -2132,6 +2135,11 @@ setting.
 Optional dependencies that cannot be installed on the current platform or
 engine (a non-matching \`os\`, \`cpu\`, or \`libc\`) are not flagged, because
 their install scripts never run.
+
+Installation checks skip unused entries with no package parent or incoming
+links. Local link targets that installation can still rebuild remain subject
+to this check. \`npm rebuild\` and \`npm install-scripts ls\` still check unused
+packages on disk.
 
 
 

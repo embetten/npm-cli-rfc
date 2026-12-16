@@ -5,6 +5,42 @@ const crypto = require('node:crypto')
 const { existsSync } = require('node:fs')
 const PackageJson = require('@npmcli/package-json')
 
+t.test('strict exec rejects a node-gyp script discovered after extraction', async t => {
+  const lifecycleRuns = []
+  let commandRan = false
+  const Arborist = t.mock('../../arborist/lib/arborist/index.js', {
+    '@npmcli/run-script': async opts => {
+      lifecycleRuns.push(opts.event)
+      return { code: 0, signal: null }
+    },
+  })
+  const { fixtures, package: mockPackage } = createPkg({
+    name: 'native-exec',
+    versions: ['1.0.0'],
+    files: {
+      'binding.gyp': '{}',
+      'bin-file.js': { key: 'native-exec', value: 'command' },
+    },
+  })
+  const { exec, path, registry } = setup(t, {
+    testdir: fixtures,
+    mocks: {
+      '@npmcli/arborist': Arborist,
+      '../../lib/run-script': async () => {
+        commandRan = true
+      },
+    },
+  })
+  await mockPackage({ registry, path })
+
+  await t.rejects(exec({ args: ['native-exec'], strictAllowScripts: true }), {
+    code: 'ESTRICTALLOWSCRIPTS',
+    message: /native-exec@1\.0\.0 \(install: node-gyp rebuild\)/,
+  })
+  t.strictSame(lifecycleRuns, [], 'no dependency script ran')
+  t.notOk(commandRan, 'the requested command did not run')
+})
+
 t.test('run from registry - no local packages', async t => {
   const { fixtures, package } = createPkg({ versions: ['2.0.0'] })
 
@@ -403,4 +439,30 @@ t.test('override save to true when installing to npx cache', async t => {
   t.match(await readOutput('@npmcli-create-index'), {
     value: 'packages-2.0.0',
   })
+})
+
+t.test('install to npx cache when dryRun or packageLockOnly is set', async t => {
+  for (const flag of ['dryRun', 'packageLockOnly']) {
+    t.test(flag, async t => {
+      const { fixtures, package } = createPkg({ versions: ['2.0.0'] })
+
+      const { exec, path, registry, readOutput } = setup(t, {
+        testdir: merge(fixtures, {
+          global: {},
+        }),
+      })
+
+      await package({ registry, path })
+
+      await exec({
+        args: ['@npmcli/create-index'],
+        globalPath: resolve(path, 'global'),
+        [flag]: true,
+      })
+
+      t.match(await readOutput('@npmcli-create-index'), {
+        value: 'packages-2.0.0',
+      }, 'package was installed and its bin ran')
+    })
+  }
 })
