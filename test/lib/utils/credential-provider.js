@@ -19,7 +19,8 @@ const config = sources => ({
 })
 
 const ok = token => ({
-  Ok: {
+  ok: {
+    v: 1,
     kind: 'get',
     auth: { type: 'bearer', token },
   },
@@ -71,7 +72,7 @@ t.test('provider cancellation terminates the process and waits for close', async
   t.same(child.kills, ['SIGTERM'])
 })
 
-t.test('only user and global config can activate a provider', async t => {
+t.test('project config cannot activate a provider', async t => {
   const provider = new CredentialProvider({
     config: config({
       project: { [providerKeyOne]: 'project-provider' },
@@ -116,13 +117,13 @@ t.test('coalesces matching requests and caches the result', async t => {
   t.same(provider.getCached({
     ...context,
     registry: 'https://registry.example.test/',
-  }), null)
+  }), { type: 'bearer', token: 'coalesced-token' })
   t.same(provider.getCached(context), { type: 'bearer', token: 'coalesced-token' })
   await provider.get(context)
   t.equal(invocations, 1, 'cached credential avoids another invocation')
 })
 
-t.test('selects the most specific provider and caches by full registry', async t => {
+t.test('selects the most specific provider and caches by its configured registry', async t => {
   const invocations = []
   const provider = new CredentialProvider({
     config: config({
@@ -156,14 +157,13 @@ t.test('selects the most specific provider and caches by full registry', async t
   }
 
   t.equal((await provider.get(feedContext)).auth.token, `feed-provider:${registryOne}`)
-  t.equal((await provider.get(otherContext)).auth.token, `host-provider:${registryTwo}`)
-  t.equal((await provider.get(cacheContext)).auth.token, `host-provider:${cacheRegistry}`)
+  t.equal((await provider.get(otherContext)).auth.token, 'host-provider:https://registry.example.test/')
+  t.equal((await provider.get(cacheContext)).auth.token, 'host-provider:https://registry.example.test/')
   await provider.get(otherContext)
   await provider.get(cacheContext)
   t.same(invocations, [
     { executable: 'feed-provider', registry: registryOne },
-    { executable: 'host-provider', registry: registryTwo },
-    { executable: 'host-provider', registry: cacheRegistry },
+    { executable: 'host-provider', registry: 'https://registry.example.test/' },
   ])
 })
 
@@ -242,29 +242,28 @@ t.test('serializes provider processes across registries', async t => {
   t.equal(maxActive, 1)
 })
 
-t.test('tries providers in order only on url-not-supported', async t => {
+t.test('unsupported URLs fail without chaining or legacy fallback', async t => {
   const invocations = []
   const provider = new CredentialProvider({
     config: config({
-      global: { [providerKeyOne]: 'first,second' },
+      global: { [providerKeyOne]: 'first' },
       effective: { loglevel: 'info' },
     }),
     invoke: async executable => {
       invocations.push(executable)
       return executable === 'first'
-        ? { Err: { kind: 'url-not-supported', message: 'not mine' } }
+        ? { err: { kind: 'url-not-supported', message: 'not mine' } }
         : ok('fallback-token')
     },
     resolveExecutable: async value => value,
   })
 
-  const result = await provider.get({
+  await t.rejects(provider.get({
     uri: registryOne,
     registry: registryOne,
     permission: 'read-only',
-  })
-  t.same(invocations, ['first', 'second'])
-  t.equal(result.auth.token, 'fallback-token')
+  }), { code: 'ECREDENTIALPROVIDER', kind: 'url-not-supported' })
+  t.same(invocations, ['first'])
 })
 
 t.test('retry evicts every permission variant', async t => {
@@ -297,7 +296,7 @@ t.test('does not downgrade on provider failure', async t => {
       user: { [providerKeyOne]: 'provider-one' },
       effective: { loglevel: 'info' },
     }),
-    invoke: async () => ({ Err: { kind: 'other', message: 'authentication failed' } }),
+    invoke: async () => ({ err: { kind: 'other', message: 'authentication failed' } }),
     resolveExecutable: async value => value,
   })
 
@@ -337,7 +336,8 @@ t.test('auth provider converts basic credentials', async t => {
       effective: { loglevel: 'info' },
     }),
     invoke: async () => ({
-      Ok: {
+      ok: {
+        v: 1,
         kind: 'get',
         auth: { type: 'basic', username: 'user', password: 'password' },
       },
@@ -350,20 +350,23 @@ t.test('auth provider converts basic credentials', async t => {
   })
 })
 
-t.test('auth provider permits legacy fallback only when no provider supports the URL', async t => {
+t.test('auth provider never falls back when a selected provider declines the URL', async t => {
   const provider = new CredentialProvider({
     config: config({
       user: { [providerKeyOne]: 'provider-one' },
       effective: { loglevel: 'info' },
     }),
-    invoke: async () => ({ Err: { kind: 'url-not-supported', message: 'not mine' } }),
+    invoke: async () => ({ err: { kind: 'url-not-supported', message: 'not mine' } }),
     resolveExecutable: async value => value,
   })
   const context = { uri: registryOne, registry: registryOne, method: 'GET' }
-  t.equal(await provider.authProvider({ statusCode: 401 }, context), undefined)
+  await t.rejects(provider.authProvider({ statusCode: 401 }, context), {
+    code: 'ECREDENTIALPROVIDER',
+    kind: 'url-not-supported',
+  })
 })
 
-t.test('auth provider refreshes a cached credential after 403', async t => {
+t.test('auth provider refreshes rejected cached credentials after 401', async t => {
   const requests = []
   const provider = new CredentialProvider({
     config: config({
@@ -378,7 +381,10 @@ t.test('auth provider refreshes a cached credential after 403', async t => {
   })
   const context = { uri: registryOne, registry: registryOne, method: 'GET' }
   await provider.authProvider({ statusCode: 401 }, context)
-  const refreshed = await provider.authProvider({ statusCode: 403 }, context)
+  const refreshed = await provider.authProvider({ statusCode: 401 }, {
+    ...context,
+    auth: { token: 'token-1' },
+  })
 
   t.same(refreshed, { token: 'token-2' })
   t.equal(requests[1].retry, true)
@@ -473,9 +479,10 @@ t.test('parallel registry requests coalesce initial acquisition and refresh', as
     resolveExecutable: async value => value,
   })
   const authProvider = async (error, context) => {
-    if (error.statusCode === 403 && ++refreshChallenges === count) {
+    if (error.statusCode === 401 && context.auth && ++refreshChallenges === count) {
       releaseRefresh()
     }
+    Object.assign(authProvider, provider.authProvider)
     return provider.authProvider(error, context)
   }
   const registry = nock(registryOne)
@@ -486,7 +493,7 @@ t.test('parallel registry requests coalesce initial acquisition and refresh', as
       if (uri.includes('/initial-')) {
         return authorization === 'Bearer token-1' ? [200, { ok: true }] : [401]
       }
-      return authorization === 'Bearer token-2' ? [200, { ok: true }] : [403]
+      return authorization === 'Bearer token-2' ? [200, { ok: true }] : [401]
     })
   t.teardown(() => nock.cleanAll())
   const fetchOptions = {

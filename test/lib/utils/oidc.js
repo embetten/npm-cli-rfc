@@ -74,11 +74,13 @@ for (const failure of [
   t.test(`restores credentials before ${failure}`, async t => {
     const { npm, ci, responses, run } = await setup(t)
     npm.config.set(authTokenKey, fallbackToken, 'user')
+    npm.config.set('//registry.npmjs.org/:credentialProvider', 'fixture-provider', 'user')
     const firstOpts = await run()
     t.equal(firstOpts[authTokenKey], exchangeToken)
     t.equal(npm.config.get(authTokenKey), exchangeToken)
     t.equal(npm.config.get(authTokenKey, 'cli'), exchangeToken)
     t.equal(npm.config.get(authTokenKey, 'user'), fallbackToken, 'user config is never overwritten')
+    t.notOk(npm.authProvider.isConfigured({ uri: registry }), 'suppresses provider during exchange')
 
     if (failure === 'exchange failure') {
       responses.push(new Error('exchange failed'))
@@ -103,6 +105,8 @@ for (const failure of [
     t.equal(npm.config.get(authTokenKey, 'cli'), undefined, 'clears the runtime override')
     t.equal(npm.config.get(authTokenKey, 'user'), fallbackToken, 'preserves user config')
     t.equal(npm.flatOptions[authTokenKey], fallbackToken, 'restores flattened config')
+    t.equal(firstOpts.authProvider, npm.authProvider, 'restores the original request options')
+    t.ok(nextOpts.authProvider.isConfigured({ uri: registry }), 'provider can handle the next challenge')
   })
 }
 
@@ -180,6 +184,7 @@ t.test('clears the previous registry token when switching registries', async t =
 
 t.test('preserves credentials explicitly replaced after an exchange', async t => {
   const { npm, responses, run } = await setup(t)
+  npm.config.set('//registry.npmjs.org/:credentialProvider', 'fixture-provider', 'user')
   const opts = await run()
   npm.config.set(authTokenKey, 'updated-user-token', 'user')
   opts[authTokenKey] = 'updated-request-token'
@@ -187,6 +192,7 @@ t.test('preserves credentials explicitly replaced after an exchange', async t =>
   await run(opts)
   t.equal(npm.config.get(authTokenKey), 'updated-user-token')
   t.equal(opts[authTokenKey], 'updated-request-token')
+  t.ok(opts.authProvider.isConfigured({ uri: registry }))
 })
 
 t.test('preserves a runtime credential replaced independently of OIDC', async t => {

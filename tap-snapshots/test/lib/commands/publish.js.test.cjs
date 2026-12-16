@@ -137,6 +137,7 @@ Object {
     "./package.json": "./package.json",
   },
   "files": Array [
+    "scripts/credential-provider-demo.js",
     "bin/",
     "lib/",
     "index.js",

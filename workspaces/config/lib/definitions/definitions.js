@@ -578,12 +578,30 @@ const definitions = {
     `,
     flatten,
   }),
+  credentialProvider: new Definition('credentialProvider', {
+    default: null,
+    type: [null, String],
+    description: `
+      Configure a credential provider executable using a registry-scoped key,
+      for example \`//registry.example.com/:credentialProvider\`.
+      Only user, global, and builtin configuration files may grant execution trust.
+      An unscoped provider is not supported.
+    `,
+  }),
+  credentialProviderAccountHint: new Definition('credentialProviderAccountHint', {
+    default: null,
+    type: [null, String],
+    description: `
+      A user-managed account hint for a registry-scoped credential provider.
+      Set this on the registry's \`credentialProviderAccountHint\` key.
+    `,
+  }),
   credentialProviderTimeoutMs: new Definition('credentialProviderTimeoutMs', {
     default: null,
     type: [null, Number],
     description: `
       Maximum time in milliseconds to wait for a credential provider request.
-      Only values from user or global config are used.
+      Only values from user, global, or builtin config are used.
     `,
   }),
   cpu: new Definition('cpu', {
@@ -1295,6 +1313,15 @@ const definitions = {
       \`package.json\` can fail instead of resolving by accident and shipping
       broken. See [Catching undeclared ("phantom")
       dependencies](/using-npm/developers#catching-undeclared-phantom-dependencies).
+    `,
+    flatten,
+  }),
+  interactive: new Definition('interactive', {
+    default: true,
+    type: Boolean,
+    description: `
+      Allow credential providers to prompt for authentication. Use
+      \`--no-interactive\` or \`npm_config_interactive=false\` for unattended use.
     `,
     flatten,
   }),

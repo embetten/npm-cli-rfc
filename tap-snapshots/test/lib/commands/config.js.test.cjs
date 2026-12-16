@@ -39,6 +39,9 @@ exports[`test/lib/commands/config.js TAP config list --json > output matches sna
   "cert": null,
   "cidr": null,
   "commit-hooks": true,
+  "credentialProvider": null,
+  "credentialProviderAccountHint": null,
+  "credentialProviderTimeoutMs": null,
   "cpu": null,
   "dangerously-allow-all-scripts": false,
   "depth": null,
@@ -97,6 +100,7 @@ exports[`test/lib/commands/config.js TAP config list --json > output matches sna
   "init.version": "1.0.0",
   "install-links": false,
   "install-strategy": "hoisted",
+  "interactive": true,
   "key": null,
   "legacy-bundling": false,
   "legacy-peer-deps": false,
@@ -238,6 +242,9 @@ cidr = null
 ; color = {COLOR}
 commit-hooks = true
 cpu = null
+credentialProvider = null
+credentialProviderAccountHint = null
+credentialProviderTimeoutMs = null
 dangerously-allow-all-scripts = false
 depth = null
 description = true
@@ -300,6 +307,7 @@ init.module = "{CWD}/home/.npm-init.js"
 init.version = "1.0.0"
 install-links = false
 install-strategy = "hoisted"
+interactive = true
 json = false
 keep-edit-dir = false
 key = null

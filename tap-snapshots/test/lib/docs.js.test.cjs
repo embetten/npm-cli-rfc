@@ -574,6 +574,38 @@ are same as \`cpu\` field of package.json, which comes from \`process.arch\`.
 
 
 
+#### \`credentialProvider\`
+
+* Default: null
+* Type: null or String
+
+Configure a credential provider executable using a registry-scoped key, for
+example \`//registry.example.com/:credentialProvider\`. Only user, global, and
+builtin configuration files may grant execution trust. An unscoped provider
+is not supported.
+
+
+
+#### \`credentialProviderAccountHint\`
+
+* Default: null
+* Type: null or String
+
+A user-managed account hint for a registry-scoped credential provider. Set
+this on the registry's \`credentialProviderAccountHint\` key.
+
+
+
+#### \`credentialProviderTimeoutMs\`
+
+* Default: null
+* Type: null or Number
+
+Maximum time in milliseconds to wait for a credential provider request. Only
+values from user, global, or builtin config are used.
+
+
+
 #### \`dangerously-allow-all-scripts\`
 
 * Default: false
@@ -1199,6 +1231,16 @@ the isolated layout only exposes a package's declared dependencies, so an
 instead of resolving by accident and shipping broken. See [Catching
 undeclared ("phantom")
 dependencies](/using-npm/developers#catching-undeclared-phantom-dependencies).
+
+
+
+#### \`interactive\`
+
+* Default: true
+* Type: Boolean
+
+Allow credential providers to prompt for authentication. Use
+\`--no-interactive\` or \`npm_config_interactive=false\` for unattended use.
 
 
 
@@ -2631,6 +2673,9 @@ Array [
   "cidr",
   "color",
   "commit-hooks",
+  "credentialProvider",
+  "credentialProviderAccountHint",
+  "credentialProviderTimeoutMs",
   "cpu",
   "dangerously-allow-all-scripts",
   "depth",
@@ -2691,6 +2736,7 @@ Array [
   "init.version",
   "install-links",
   "install-strategy",
+  "interactive",
   "json",
   "key",
   "legacy-bundling",
@@ -2872,6 +2918,7 @@ Array [
   "init-private",
   "install-links",
   "install-strategy",
+  "interactive",
   "json",
   "key",
   "legacy-bundling",
@@ -2960,6 +3007,9 @@ Array [
 
 exports[`test/lib/docs.js TAP config > keys that are not flattened 1`] = `
 Array [
+  "credentialProvider",
+  "credentialProviderAccountHint",
+  "credentialProviderTimeoutMs",
   "expect-result-count",
   "expect-results",
   "init-author-email",
@@ -3014,6 +3064,7 @@ Object {
   "allowScriptsPin": true,
   "audit": true,
   "auditLevel": null,
+  "authProvider": Function (error, context),
   "authType": "web",
   "before": null,
   "binLinks": true,
@@ -3063,6 +3114,7 @@ Object {
   "initPrivate": false,
   "installLinks": false,
   "installStrategy": "hoisted",
+  "interactive": true,
   "json": false,
   "key": null,
   "legacyPeerDeps": false,
@@ -5179,6 +5231,7 @@ npm login
 
 Options:
 [--registry <registry>] [--scope <@scope>] [--auth-type <legacy|web>]
+[--no-interactive]
 
   --registry
     The base URL of the npm registry.
@@ -5188,6 +5241,9 @@ Options:
 
   --auth-type
     What authentication strategy to use with \`login\`.
+
+  --interactive
+    Allow credential providers to prompt for authentication. Use
 
 
 Run "npm help login" for more info
@@ -5201,6 +5257,7 @@ Note: This command is unaware of workspaces.
 #### \`registry\`
 #### \`scope\`
 #### \`auth-type\`
+#### \`interactive\`
 `
 
 exports[`test/lib/docs.js TAP usage logout > must match snapshot 1`] = `
