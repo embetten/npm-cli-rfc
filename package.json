@@ -10,7 +10,6 @@
     "workspaces/*"
   ],
   "files": [
-    "scripts/credential-provider-demo.js",
     "bin/",
     "lib/",
     "index.js",
