@@ -275,3 +275,6 @@
   - title: Removal
     url: /using-npm/removal
     description: Cleaning the slate
+  - title: credential-providers
+    url: /using-npm/credential-providers
+    description: Experimental credential-provider proof of concept

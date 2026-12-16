@@ -123,6 +123,7 @@ const generateNav = async (contentPath, navPath) => {
     '/using-npm/dependency-selectors',
     '/using-npm/developers',
     '/using-npm/removal',
+    '/using-npm/credential-providers',
   ]
 
   // Read actual docs from configuring-npm and using-npm directories
