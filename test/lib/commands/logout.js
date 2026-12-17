@@ -15,6 +15,7 @@ t.test('token logout - user config', async t => {
   })
 
   const mockRegistry = new MockRegistry({ tap: t, registry: 'https://registry.npmjs.org/' })
+  npm.authProvider.getCached = () => t.fail('legacy token revocation must not consult the provider')
   mockRegistry.logout('@foo/')
   await npm.exec('logout', [])
   t.equal(

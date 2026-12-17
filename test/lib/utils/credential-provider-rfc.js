@@ -259,9 +259,11 @@ t.test('unsupported versions include compatibility guidance', async t => {
   })
 })
 
-t.test('failed provider logout clears the provider cache but never changes npm config', async t => {
+t.test('failed provider logout clears all permission variants for the selected registry only', async t => {
   const actions = []
-  const config = makeConfig({ user: { [key]: 'provider' } })
+  const config = makeConfig({
+    user: { [key]: 'provider', '//registry.example.test/other/:credentialProvider': 'provider' },
+  })
   config.clearCredentialsByURI = (...args) => actions.push(['clear', ...args])
   config.save = async source => actions.push(['save', source])
   const provider = makeProvider({
@@ -269,10 +271,17 @@ t.test('failed provider logout clears the provider cache but never changes npm c
     invoke: async (executable, request) => request.kind === 'get' ? response() :
     { err: { kind: 'operation-not-supported', message: 'Unsupported.' } },
   })
-  const context = { uri: registry, permission: 'read-only' }
-  await provider.get(context)
+  const read = { uri: registry, permission: 'read-only' }
+  const write = { uri: registry, permission: 'read-write' }
+  const other = { ...read, uri: 'https://registry.example.test/other/' }
+  for (const context of [read, write, other]) {
+    await provider.get(context)
+    t.match(provider.getCached(context), { type: 'bearer' })
+  }
   t.equal(await provider.logout({ uri: registry }), true)
-  t.equal(provider.getCached(context), null)
+  t.equal(provider.getCached(read), null)
+  t.equal(provider.getCached(write), null)
+  t.match(provider.getCached(other), { type: 'bearer' })
   t.same(actions, [])
   const canceled = makeProvider({
     config,
