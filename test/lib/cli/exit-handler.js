@@ -155,6 +155,59 @@ const err = (message = '', options = {}, noStack = false) => {
   return e
 }
 
+t.test('SIGTERM waits for credential-provider shutdown before exiting', async t => {
+  const { npm } = await loadMockNpm(t)
+  let finishShutdown
+  let exited = false
+  npm.credentialProvider.cancel = () => new Promise(completeShutdown => {
+    finishShutdown = completeShutdown
+  })
+
+  const ExitHandler = tmock(t, '{LIB}/cli/exit-handler.js')
+  const exitHandler = new ExitHandler({ process })
+  exitHandler.setNpm(npm)
+  exitHandler.registerUncaughtHandlers()
+
+  const exit = new Promise(completeExit => process.once('exit', code => {
+    exited = true
+    completeExit(code)
+  }))
+  process.emit('SIGTERM')
+  await new Promise(nextTurn => setImmediate(nextTurn))
+  t.equal(process.exitCode, 143, 'uses the standard SIGTERM exit status')
+  t.equal(exited, false, 'does not exit before provider cleanup completes')
+
+  finishShutdown()
+  t.equal(await exit, 143)
+  t.equal(exited, true, 'exits after provider cleanup completes')
+})
+
+t.test('normal exit waits for credential-provider shutdown', async t => {
+  const { npm } = await loadMockNpm(t)
+  let finishShutdown
+  let exited = false
+  npm.credentialProvider.cancel = () => new Promise(completeShutdown => {
+    finishShutdown = completeShutdown
+  })
+
+  const ExitHandler = tmock(t, '{LIB}/cli/exit-handler.js')
+  const exitHandler = new ExitHandler({ process })
+  exitHandler.setNpm(npm)
+  exitHandler.registerUncaughtHandlers()
+
+  const exit = new Promise(completeExit => process.once('exit', code => {
+    exited = true
+    completeExit(code)
+  }))
+  exitHandler.exit()
+  await new Promise(nextTurn => setImmediate(nextTurn))
+  t.equal(exited, false, 'does not exit before provider cleanup completes')
+
+  finishShutdown()
+  await exit
+  t.equal(exited, true, 'exits after provider cleanup completes')
+})
+
 t.test('handles unknown error with logs and debug file', async (t) => {
   const { exitHandler, debugFile, logs } = await mockExitHandler(t, {
     config: { loglevel: 'silly', timing: true },

@@ -26,7 +26,7 @@ const ok = token => ({
   },
 })
 
-const mockChild = ({ stdinError } = {}) => {
+const mockChild = ({ stdinError, ignoreTerm = false } = {}) => {
   const child = new EventEmitter()
   child.stdin = new EventEmitter()
   child.stdin.end = () => {
@@ -34,17 +34,24 @@ const mockChild = ({ stdinError } = {}) => {
       queueMicrotask(() => child.stdin.emit('error', stdinError))
     }
   }
+  child.stdin.destroy = () => {}
   child.stdout = new PassThrough()
   child.kills = []
   child.kill = signal => {
-    child.kills.push(signal || 'SIGTERM')
-    queueMicrotask(() => child.emit('close', null))
+    const sentSignal = signal || 'SIGTERM'
+    child.kills.push(sentSignal)
+    if (!ignoreTerm || sentSignal === 'SIGKILL') {
+      queueMicrotask(() => {
+        child.emit('exit', null, sentSignal)
+        child.emit('close', null)
+      })
+    }
     return true
   }
   return child
 }
 
-t.test('provider timeout waits for the process to close', async t => {
+t.test('provider timeout rejects without waiting for the process to close', async t => {
   const child = mockChild()
   await t.rejects(invokeProvider('provider', {}, 1, undefined, () => child), {
     code: 'ECREDENTIALPROVIDER',
@@ -62,7 +69,7 @@ t.test('provider stdin errors terminate the process', async t => {
   t.same(child.kills, ['SIGTERM'])
 })
 
-t.test('provider cancellation terminates the process and waits for close', async t => {
+t.test('provider cancellation terminates the process without waiting for close', async t => {
   const child = mockChild()
   const controller = new AbortController()
   const result = invokeProvider('provider', {}, 1_000, controller.signal, () => child)
@@ -70,6 +77,25 @@ t.test('provider cancellation terminates the process and waits for close', async
 
   await t.rejects(result, { message: 'canceled by caller' })
   t.same(child.kills, ['SIGTERM'])
+})
+
+t.test('provider timeout closes pipes and force-kills a provider that ignores SIGTERM', async t => {
+  const child = mockChild({ ignoreTerm: true })
+  let termination
+
+  await t.rejects(
+    invokeProvider('provider', {}, 1, undefined, () => child, {
+      onTerminate: cleanup => {
+        termination = cleanup
+      },
+    }),
+    { kind: 'timeout' }
+  )
+
+  t.same(child.kills, ['SIGTERM'], 'request fails before the grace period expires')
+  t.equal(child.stdout.destroyed, true, 'the parent closes stdout instead of waiting for descendants')
+  await termination
+  t.same(child.kills, ['SIGTERM', 'SIGKILL'], 'the process is force-killed after the grace period')
 })
 
 t.test('project config cannot activate a provider', async t => {

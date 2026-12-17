@@ -81,6 +81,19 @@ t.test('npm.load', async t => {
     t.equal(npm.authProvider.isConfigured({ uri: registry }), false)
   })
 
+  await t.test('unload cancels credential provider requests', async t => {
+    const uri = 'https://registry.example.test/feed/'
+    const { npm } = await loadMockNpm(t, {
+      homeDir: { '.npmrc': '//registry.example.test/feed:credentialProvider=user-provider' },
+    })
+
+    npm.unload()
+    await t.rejects(
+      npm.credentialProvider.get({ uri, permission: 'read-only' }),
+      { kind: 'canceled' }
+    )
+  })
+
   await t.test('basic loading', async t => {
     const { npm, logs, cache } = await loadMockNpm(t, {
       prefixDir: { node_modules: {} },
