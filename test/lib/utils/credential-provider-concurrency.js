@@ -188,6 +188,36 @@ for (const kind of ['timeout', 'canceled', 'provider-exit']) {
   })
 }
 
+t.test('a timeout rejects its caller before cleanup but holds the next invocation', async t => {
+  const started = deferred()
+  const timeout = deferred()
+  const cleanup = deferred()
+  t.teardown(() => {
+    timeout.resolve()
+    cleanup.resolve()
+  })
+
+  let calls = 0
+  const provider = makeProvider(async (executable, request, ms, signal, spawn, { onTerminate }) => {
+    if (++calls === 1) {
+      started.resolve()
+      await timeout.promise
+      onTerminate(cleanup.promise)
+      throw Object.assign(new Error('Synthetic timeout'), { kind: 'timeout' })
+    }
+    return ok('next')
+  })
+  const first = t.rejects(provider.get(context), { kind: 'timeout' })
+  await started.promise
+  const next = provider.get({ ...context, permission: 'read-write' })
+  timeout.resolve()
+  await first
+  await new Promise(resolve => setImmediate(resolve))
+  t.equal(calls, 1, 'no new provider starts during cleanup')
+  cleanup.resolve()
+  t.same(await next, { auth: { type: 'bearer', token: 'next' } })
+})
+
 t.test('a cached registry does not wait behind another registry provider invocation', async t => {
   const started = deferred()
   const release = deferred()
