@@ -51,7 +51,14 @@ t.test('respects publishConfig.registry, runs appropriate scripts', async t => {
     authorization: 'test-other-token',
   })
   registry.publish(pkg, { packageJson })
+  const permissions = []
+  npm.authProvider.getCached = ({ method, permission }) => {
+    if (method === 'PUT') {
+      permissions.push(permission)
+    }
+  }
   await npm.exec('publish', [])
+  t.same(permissions, ['read-write'], 'publish PUT uses the command permission')
   t.matchSnapshot(joinedOutput(), 'new package version')
   t.equal(fs.existsSync(path.join(prefix, 'scripts-prepublishonly')), true, 'ran prepublishOnly')
   t.equal(fs.existsSync(path.join(prefix, 'scripts-prepublish')), false, 'did not run prepublish')

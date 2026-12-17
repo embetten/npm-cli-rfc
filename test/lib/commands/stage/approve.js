@@ -17,7 +17,12 @@ t.test('approves a staged package', async t => {
   })
   registry.nock.post(`/-/stage/${stageId}/approve`)
     .reply(201, { message: 'Package version approved and published successfully.' })
+  const permissions = []
+  npm.authProvider.getCached = ({ permission }) => {
+    permissions.push(permission)
+  }
   await npm.exec('stage', ['approve', stageId])
+  t.same(permissions, ['read-write'], 'uses the leaf subcommand permission')
   t.match(joinedOutput(), /approved and published successfully/)
 })
 

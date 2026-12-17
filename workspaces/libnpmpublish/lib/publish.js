@@ -61,7 +61,6 @@ Remove the 'private' field from the package.json to publish it.`),
   const stageRoute = `/-/stage/package/${spec.escapedName}`
   const res = await npmFetch(opts.stage ? stageRoute : spec.escapedName, {
     ...opts,
-    authPermission: 'read-write',
     method: opts.stage ? 'POST' : 'PUT',
     body: metadata,
     ignoreBody: !opts.stage,

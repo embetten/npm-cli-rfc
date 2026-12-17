@@ -87,12 +87,19 @@ t.test('normal audit', async t => {
     vulnerable_versions: '<1.0.1',
   })
   const bulkBody = gzip(JSON.stringify({ 'test-dep-a': ['1.0.0'] }))
+  const permissions = []
+  npm.authProvider.getCached = ({ method, permission }) => {
+    if (method === 'POST') {
+      permissions.push(permission)
+    }
+  }
   registry.nock.post('/-/npm/v1/security/advisories/bulk', bulkBody)
     .reply(200, {
       'test-dep-a': [advisory],
     })
 
   await npm.exec('audit', [])
+  t.same(permissions, ['read-only'], 'audit POST uses the command permission')
   t.ok(process.exitCode, 'would have exited uncleanly')
   t.matchSnapshot(joinedOutput())
 })

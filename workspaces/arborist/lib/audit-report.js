@@ -333,7 +333,6 @@ class AuditReport extends Map {
 
       const res = await npmFetch('/-/npm/v1/security/advisories/bulk', {
         ...this.options,
-        authPermission: 'read-only',
         registry: this.options.auditRegistry || this.options.registry,
         method: 'POST',
         gzip: true,
